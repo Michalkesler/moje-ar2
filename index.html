@@ -7,55 +7,40 @@
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
     <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #000000;
-            font-family: system-ui, sans-serif;
-        }
-        video {
-            object-fit: contain !important;
-        }
-        #status {
+        body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
+        .komunikat {
             position: fixed;
             top: 12px;
             left: 12px;
-            z-index: 9999;
-            background: rgba(0, 0, 0, 0.85);
-            color: #ffffff;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
             padding: 8px 12px;
             border-radius: 8px;
             font-size: 13px;
-            max-width: 75%;
-            pointer-events: none;
         }
     </style>
 </head>
 <body>
-    <div id="status">Skieruj kamerę na marker...</div>
+    <div class="komunikat" id="status">Skieruj kamerę na marker...</div>
 
     <a-scene
         embedded
         vr-mode-ui="enabled: false"
-        arjs="sourceType: webcam; sourceWidth: 1280; sourceHeight: 720; displayWidth: 1280; displayHeight: 720; debugUIEnabled: false;"
+        arjs="sourceType: webcam; debugUIEnabled: false;"
         renderer="colorManagement: true;">
 
-        <a-assets timeout="20000">
+        <a-assets timeout="15000">
             <a-asset-item id="model-3d" src="model.glb"></a-asset-item>
         </a-assets>
 
         <a-marker id="marker" type="pattern" url="marker.patt">
-            <a-entity id="kontener-skali" scale="5 5 5">
-                <a-gltf-model
-                    id="obiekt"
-                    src="#model-3d"
-                    position="0 0 0"
-                    rotation="0 0 0">
-                </a-gltf-model>
-            </a-entity>
+            <a-gltf-model
+                id="obiekt"
+                src="#model-3d"
+                position="0 0 0"
+                scale="5 5 5">
+            </a-gltf-model>
         </a-marker>
 
         <a-light type="ambient" color="#ffffff" intensity="0.75"></a-light>
@@ -66,12 +51,12 @@
     <script>
         // ============================================================
         // TU MOŻESZ ZMIENIĆ ANIMACJĘ (opcjonalnie):
-        // "brak" | "obrot" | "unoszenie" | "pulsowanie" | "skakanie"
+        // "obrot" | "unoszenie" | "pulsowanie" | "skakanie" | "brak"
         // ============================================================
         const ANIMACJA = {
             rodzaj: "obrot",
-            czasMs: 4000,
-            sila: 0.4
+            czasMs: 4000,   // czas pełnego cyklu w ms (np. 2000 = 2 sekundy)
+            sila: 0.4       // wysokość unoszenia/skakania lub zakres pulsowania
         };
         // ============================================================
 
@@ -79,7 +64,7 @@
         const markerEl = document.querySelector("#marker");
         const statusEl = document.querySelector("#status");
 
-        const rodzaj = String(ANIMACJA.rodzaj || "brak").toLowerCase().trim();
+        const rodzaj = String(ANIMACJA.rodzaj || "obrot").toLowerCase().trim();
         const czas = Math.max(300, Number(ANIMACJA.czasMs) || 4000);
         const sila = Math.max(0.05, Math.min(2, Number(ANIMACJA.sila) || 0.4));
 
@@ -92,24 +77,15 @@
             animString = `property: scale; from: ${minS} ${minS} ${minS}; to: ${maxS} ${maxS} ${maxS}; dir: alternate; loop: true; dur: ${czas}; easing: easeInOutQuad`;
         } else if (rodzaj === "skakanie") {
             animString = `property: position; from: 0 0 0; to: 0 ${sila} 0; dir: alternate; loop: true; dur: ${Math.round(czas / 2)}; easing: easeOutQuad`;
-        } else if (rodzaj === "obrot") {
+        } else if (rodzaj === "brak") {
+            animString = "";
+        } else {
             animString = `property: rotation; to: 0 360 0; loop: true; dur: ${czas}; easing: linear`;
         }
 
         if (animString) {
             obiektEl.setAttribute("animation", animString);
         }
-
-        obiektEl.addEventListener("model-loaded", () => {
-            const mesh = obiektEl.getObject3D("mesh");
-            if (mesh) {
-                const box = new THREE.Box3().setFromObject(mesh);
-                const center = box.getCenter(new THREE.Vector3());
-                mesh.position.x -= center.x;
-                mesh.position.z -= center.z;
-                mesh.position.y += (center.y - box.min.y) + 0.25;
-            }
-        });
 
         markerEl.addEventListener("markerFound", () => {
             statusEl.textContent = "Marker wykryty";
@@ -122,59 +98,6 @@
         obiektEl.addEventListener("model-error", () => {
             statusEl.textContent = "Brak lub błąd pliku model.glb w repozytorium";
         });
-    </script>
-    <div id="camhelp" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.92); color:#fff; font-family:system-ui,sans-serif; padding:24px; box-sizing:border-box; text-align:center; overflow:auto;">
-        <h2 style="margin-top:10vh">Brak dostępu do kamery</h2>
-        <div id="camwhy" style="font-size:17px; line-height:1.45"></div>
-        <a id="openChrome" href="#" style="display:none; margin:16px; padding:14px 22px; background:#1a73e8; color:#fff; border-radius:10px; text-decoration:none; font-size:18px;">Otwórz w Chrome</a>
-        <button id="retry" style="margin:16px; padding:14px 22px; background:#34a853; color:#fff; border:0; border-radius:10px; font-size:18px;">Spróbuj ponownie</button>
-        <p id="camerr" style="font-size:13px; opacity:0.6"></p>
-    </div>
-    <script>
-        (function () {
-            const box = document.getElementById("camhelp");
-            const why = document.getElementById("camwhy");
-            const err = document.getElementById("camerr");
-            const a = document.getElementById("openChrome");
-            const url = location.href;
-            const android = /android/i.test(navigator.userAgent);
-            const ua = navigator.userAgent;
-            const webview = /; wv\)|FBAN|FBAV|Instagram|Line\/|GSA\//.test(ua);
-            if (android) a.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end";
-            else { a.href = url; a.target = "_blank"; a.textContent = "Otwórz w przeglądarce"; }
-            document.getElementById("retry").onclick = () => location.reload();
-
-            const KROKI_STRONA = "<p><b>Kamera jest zablokowana dla tej strony.</b></p><p>1. Dotknij ikony <b>⊶</b> (ustawienia strony) po lewej od adresu u góry.<br>2. <b>Uprawnienia → Kamera → Zezwól</b> (albo „Resetuj uprawnienia”).<br>3. Odśwież stronę.</p>";
-            const KROKI_SYSTEM = "<p>Jeśli to nie pomoże, Chrome może nie mieć dostępu do aparatu w Androidzie:<br><b>Ustawienia telefonu → Aplikacje → Chrome → Uprawnienia → Aparat → Zezwalaj tylko podczas używania</b>.<br>Sprawdź też szybkie ustawienia (pasek u góry): wyłącznik <b>„Dostęp do aparatu”</b> musi być włączony.</p>";
-
-            function pokaz(e) {
-                const name = e && e.name ? e.name : "";
-                let html = "";
-                if (webview) {
-                    html = "<p>Strona jest otwarta w okienku innej aplikacji, które nie może poprosić o kamerę. Otwórz ją w Chrome.</p>";
-                    a.style.display = "inline-block";
-                } else if (name === "NotAllowedError" || name === "SecurityError") {
-                    html = KROKI_STRONA + KROKI_SYSTEM;
-                } else if (name === "NotReadableError" || name === "AbortError") {
-                    html = "<p><b>Aparat jest zajęty przez inną aplikację</b> (aparat, skaner QR, komunikator). Zamknij ją i dotknij „Spróbuj ponownie”.</p>";
-                } else if (name === "NotFoundError" || name === "OverconstrainedError") {
-                    html = "<p>Nie znaleziono pasującej kamery w telefonie.</p>";
-                } else {
-                    html = KROKI_STRONA + KROKI_SYSTEM;
-                    a.style.display = "inline-block";
-                }
-                why.innerHTML = html;
-                err.textContent = name ? ("Błąd: " + name + (e.message ? " – " + e.message : "")) : "";
-                box.style.display = "block";
-            }
-            function sprawdz() {
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pokaz({ name: "", message: "brak API kamery" }); return; }
-                navigator.mediaDevices.getUserMedia({ video: true }).then(s => { s.getTracks().forEach(t => t.stop()); pokaz({ name: "NotReadableError", message: "kamera działa, ale AR.js nie mógł jej uruchomić" }); }).catch(pokaz);
-            }
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) pokaz({ name: "", message: "brak API kamery" });
-            window.addEventListener("camera-error", () => setTimeout(sprawdz, 300));
-            window.addEventListener("arjs-video-loaded", () => { box.style.display = "none"; });
-        })();
     </script>
 </body>
 </html>
