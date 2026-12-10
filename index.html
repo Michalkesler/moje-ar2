@@ -123,27 +123,56 @@
             statusEl.textContent = "Brak lub błąd pliku model.glb w repozytorium";
         });
     </script>
-    <div id="camhelp" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.92); color:#fff; font-family:system-ui,sans-serif; padding:24px; box-sizing:border-box; text-align:center;">
-        <h2 style="margin-top:15vh">Brak dostępu do kamery</h2>
-        <p>Strona jest otwarta w okienku aplikacji do skanowania QR, które nie może poprosić o kamerę.</p>
-        <p>Otwórz ją w zwykłej przeglądarce (Chrome / Safari) i zezwól na kamerę.</p>
-        <a id="openChrome" href="#" style="display:inline-block; margin:16px; padding:14px 22px; background:#1a73e8; color:#fff; border-radius:10px; text-decoration:none; font-size:18px;">Otwórz w Chrome</a>
-        <p style="font-size:14px; opacity:0.8">Albo: menu ⋮ w prawym górnym rogu → „Otwórz w Chrome”/„Otwórz w przeglądarce”.<br>Adres: <span id="adres"></span></p>
+    <div id="camhelp" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.92); color:#fff; font-family:system-ui,sans-serif; padding:24px; box-sizing:border-box; text-align:center; overflow:auto;">
+        <h2 style="margin-top:10vh">Brak dostępu do kamery</h2>
+        <div id="camwhy" style="font-size:17px; line-height:1.45"></div>
+        <a id="openChrome" href="#" style="display:none; margin:16px; padding:14px 22px; background:#1a73e8; color:#fff; border-radius:10px; text-decoration:none; font-size:18px;">Otwórz w Chrome</a>
+        <button id="retry" style="margin:16px; padding:14px 22px; background:#34a853; color:#fff; border:0; border-radius:10px; font-size:18px;">Spróbuj ponownie</button>
+        <p id="camerr" style="font-size:13px; opacity:0.6"></p>
     </div>
     <script>
         (function () {
             const box = document.getElementById("camhelp");
-            const url = location.href;
-            document.getElementById("adres").textContent = url;
+            const why = document.getElementById("camwhy");
+            const err = document.getElementById("camerr");
             const a = document.getElementById("openChrome");
-            if (/android/i.test(navigator.userAgent)) {
-                a.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end";
-            } else {
-                a.href = url; a.target = "_blank"; a.textContent = "Otwórz w przeglądarce";
+            const url = location.href;
+            const android = /android/i.test(navigator.userAgent);
+            const ua = navigator.userAgent;
+            const webview = /; wv\)|FBAN|FBAV|Instagram|Line\/|GSA\//.test(ua);
+            if (android) a.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end";
+            else { a.href = url; a.target = "_blank"; a.textContent = "Otwórz w przeglądarce"; }
+            document.getElementById("retry").onclick = () => location.reload();
+
+            const KROKI_STRONA = "<p><b>Kamera jest zablokowana dla tej strony.</b></p><p>1. Dotknij ikony <b>⊶</b> (ustawienia strony) po lewej od adresu u góry.<br>2. <b>Uprawnienia → Kamera → Zezwól</b> (albo „Resetuj uprawnienia”).<br>3. Odśwież stronę.</p>";
+            const KROKI_SYSTEM = "<p>Jeśli to nie pomoże, Chrome może nie mieć dostępu do aparatu w Androidzie:<br><b>Ustawienia telefonu → Aplikacje → Chrome → Uprawnienia → Aparat → Zezwalaj tylko podczas używania</b>.<br>Sprawdź też szybkie ustawienia (pasek u góry): wyłącznik <b>„Dostęp do aparatu”</b> musi być włączony.</p>";
+
+            function pokaz(e) {
+                const name = e && e.name ? e.name : "";
+                let html = "";
+                if (webview) {
+                    html = "<p>Strona jest otwarta w okienku innej aplikacji, które nie może poprosić o kamerę. Otwórz ją w Chrome.</p>";
+                    a.style.display = "inline-block";
+                } else if (name === "NotAllowedError" || name === "SecurityError") {
+                    html = KROKI_STRONA + KROKI_SYSTEM;
+                } else if (name === "NotReadableError" || name === "AbortError") {
+                    html = "<p><b>Aparat jest zajęty przez inną aplikację</b> (aparat, skaner QR, komunikator). Zamknij ją i dotknij „Spróbuj ponownie”.</p>";
+                } else if (name === "NotFoundError" || name === "OverconstrainedError") {
+                    html = "<p>Nie znaleziono pasującej kamery w telefonie.</p>";
+                } else {
+                    html = KROKI_STRONA + KROKI_SYSTEM;
+                    a.style.display = "inline-block";
+                }
+                why.innerHTML = html;
+                err.textContent = name ? ("Błąd: " + name + (e.message ? " – " + e.message : "")) : "";
+                box.style.display = "block";
             }
-            function pokaz() { box.style.display = "block"; }
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) pokaz();
-            window.addEventListener("camera-error", pokaz);
+            function sprawdz() {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pokaz({ name: "", message: "brak API kamery" }); return; }
+                navigator.mediaDevices.getUserMedia({ video: true }).then(s => { s.getTracks().forEach(t => t.stop()); pokaz({ name: "NotReadableError", message: "kamera działa, ale AR.js nie mógł jej uruchomić" }); }).catch(pokaz);
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) pokaz({ name: "", message: "brak API kamery" });
+            window.addEventListener("camera-error", () => setTimeout(sprawdz, 300));
             window.addEventListener("arjs-video-loaded", () => { box.style.display = "none"; });
         })();
     </script>
