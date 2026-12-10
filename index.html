@@ -123,5 +123,29 @@
             statusEl.textContent = "Brak lub błąd pliku model.glb w repozytorium";
         });
     </script>
+    <div id="camhelp" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.92); color:#fff; font-family:system-ui,sans-serif; padding:24px; box-sizing:border-box; text-align:center;">
+        <h2 style="margin-top:15vh">Brak dostępu do kamery</h2>
+        <p>Strona jest otwarta w okienku aplikacji do skanowania QR, które nie może poprosić o kamerę.</p>
+        <p>Otwórz ją w zwykłej przeglądarce (Chrome / Safari) i zezwól na kamerę.</p>
+        <a id="openChrome" href="#" style="display:inline-block; margin:16px; padding:14px 22px; background:#1a73e8; color:#fff; border-radius:10px; text-decoration:none; font-size:18px;">Otwórz w Chrome</a>
+        <p style="font-size:14px; opacity:0.8">Albo: menu ⋮ w prawym górnym rogu → „Otwórz w Chrome”/„Otwórz w przeglądarce”.<br>Adres: <span id="adres"></span></p>
+    </div>
+    <script>
+        (function () {
+            const box = document.getElementById("camhelp");
+            const url = location.href;
+            document.getElementById("adres").textContent = url;
+            const a = document.getElementById("openChrome");
+            if (/android/i.test(navigator.userAgent)) {
+                a.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end";
+            } else {
+                a.href = url; a.target = "_blank"; a.textContent = "Otwórz w przeglądarce";
+            }
+            function pokaz() { box.style.display = "block"; }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) pokaz();
+            window.addEventListener("camera-error", pokaz);
+            window.addEventListener("arjs-video-loaded", () => { box.style.display = "none"; });
+        })();
+    </script>
 </body>
 </html>
